@@ -62,7 +62,13 @@ fi
 # could not read and grep answering 1 on the empty input it got read as a clean
 # file, and find failing on a subtree it could not read read as a smaller tree.
 # Both readers now write to a file and get their status checked on its own.
-readonly SCRATCH="$(mktemp -d)"
+# Assigned apart from readonly, which would answer for itself and hide a
+# mktemp failure, leaving every scratch path below rooted at /.
+if ! SCRATCH="$(mktemp -d)" || [ -z "${SCRATCH}" ]; then
+  echo 'could not create a scratch directory' >&2
+  exit 2
+fi
+readonly SCRATCH
 trap 'rm -rf "${SCRATCH}"' EXIT
 readonly LIST="${SCRATCH}/files"
 readonly WALK_ERRORS="${SCRATCH}/walk-errors"
@@ -132,7 +138,10 @@ for root in "$@"; do
   # directory it could not read looked exactly like a directory holding
   # nothing. Whatever it did reach still gets scanned, because findings from
   # part of a tree beat no findings at all, and the failure still fails the run.
-  if ! find "${root}" -type f > "${LIST}" 2> "${WALK_ERRORS}"; then
+  # Names travel NUL-delimited from find to the loop. A newline is legal in a
+  # file name, and a newline-delimited list split one such name into two lines
+  # that the filters read as separate paths, one of which could match a skip.
+  if ! find "${root}" -type f -print0 > "${LIST}" 2> "${WALK_ERRORS}"; then
     printf 'could not walk every path under %s\n' "${root}" >&2
     sed 's/^/  /' "${WALK_ERRORS}" >&2
     broke=$((broke + 1))
@@ -141,15 +150,15 @@ for root in "$@"; do
   # Each stage writes a file and gets its status checked on its own. Inside a
   # process substitution a failed filter reached nobody, so the loop read an
   # empty list and the run reported zero files scanned as a pass.
-  if ! select_lines -E "\.(${EXTENSIONS})$" "${LIST}" > "${WANTED}" \
-    || ! select_lines -Ev "${SKIP}" "${WANTED}" > "${SELECTED}" \
-    || ! sort -o "${SELECTED}" "${SELECTED}"; then
+  if ! select_lines -zE "\.(${EXTENSIONS})$" "${LIST}" > "${WANTED}" \
+    || ! select_lines -zEv "${SKIP}" "${WANTED}" > "${SELECTED}" \
+    || ! sort -z -o "${SELECTED}" "${SELECTED}"; then
     printf 'could not build the file list under %s\n' "${root}" >&2
     broke=$((broke + 1))
     continue
   fi
 
-  while IFS= read -r file; do
+  while IFS= read -r -d '' file; do
     scanned=$((scanned + 1))
     if ! scrub "${file}"; then
       broke=$((broke + 1))

@@ -70,6 +70,7 @@ try {
     # during compilation, and the literal analyzer runs as part of it.
     Invoke-Step 'restore' { dotnet restore }
     Invoke-Step 'build' { dotnet build --configuration $configuration --no-restore }
+    Invoke-Step 'text characters' { bash scripts/check-text-characters.sh . }
 
     foreach ($suite in $fastSuites) {
         Invoke-Step "test $suite" {
