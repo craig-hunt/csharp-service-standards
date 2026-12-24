@@ -43,10 +43,14 @@ readonly EN_DASH_CONNECTOR='(?<![0-9])\xE2\x80\x93|\xE2\x80\x93(?![0-9])'
 # so the leading one gets stripped before the search rather than reported.
 readonly STRAY_BOM='\xEF\xBB\xBF'
 
-readonly EXTENSIONS='md|mdx|txt|astro|ts|tsx|js|jsx|json|yml|yaml|py|rs|go|java|cs|sh|ps1|sql|toml|xml|csproj|html|css'
+# MSBuild's .props and .targets carry comments as much as a .csproj does.
+readonly EXTENSIONS='md|mdx|txt|astro|ts|tsx|js|jsx|json|yml|yaml|py|rs|go|java|cs|sh|ps1|sql|toml|xml|csproj|props|targets|html|css'
 # Generated output carries whatever characters its generator chose, so a
 # mutation report or a coverage page says nothing about prose written here.
-readonly SKIP='node_modules|/target/|/dist/|/\.git/|/\.astro/|mutants\.out|/bin/|/obj/|__pycache__|/\.venv/|/carousels/|StrykerOutput|TestResults|/coverage/|pit-reports|playwright-report|/\.nyc_output/|htmlcov|/cypress/(videos|screenshots)/|\.backup-|/reports/'
+# Each name matches a whole directory component, never a substring, or a
+# source file such as TestResultsParser.cs would drop out of the scan unseen.
+readonly SKIP_DIRS='node_modules|target|dist|\.git|\.astro|mutants\.out|bin|obj|__pycache__|\.venv|carousels|StrykerOutput|TestResults|coverage|pit-reports|playwright-report|\.nyc_output|htmlcov|reports'
+readonly SKIP="(^|/)(${SKIP_DIRS})/|/cypress/(videos|screenshots)/|\\.backup-"
 
 if [ "$#" -eq 0 ]; then
   echo 'usage: check-text-characters.sh PATH [PATH ...]' >&2
@@ -63,6 +67,8 @@ trap 'rm -rf "${SCRATCH}"' EXIT
 readonly LIST="${SCRATCH}/files"
 readonly WALK_ERRORS="${SCRATCH}/walk-errors"
 readonly SCRUBBED="${SCRATCH}/scrubbed"
+readonly WANTED="${SCRATCH}/wanted"
+readonly SELECTED="${SCRATCH}/selected"
 
 scanned=0
 findings=0
@@ -76,6 +82,19 @@ scrub() {
   local file="$1"
   if ! sed '1s/^\xEF\xBB\xBF//' "${file}" > "${SCRUBBED}" 2>/dev/null; then
     printf 'could not read %s\n' "${file}" >&2
+    return 1
+  fi
+}
+
+# Runs one grep filter from a file to a file. grep answers 1 when no line
+# matches, which here means an empty selection; anything higher means grep
+# failed, and a filter that failed must not read as one that selected nothing.
+select_lines() {
+  local status
+  grep "$@"
+  status=$?
+  if [ "${status}" -gt 1 ]; then
+    printf 'grep failed with status %s while selecting files\n' "${status}" >&2
     return 1
   fi
 }
@@ -119,6 +138,17 @@ for root in "$@"; do
     broke=$((broke + 1))
   fi
 
+  # Each stage writes a file and gets its status checked on its own. Inside a
+  # process substitution a failed filter reached nobody, so the loop read an
+  # empty list and the run reported zero files scanned as a pass.
+  if ! select_lines -E "\.(${EXTENSIONS})$" "${LIST}" > "${WANTED}" \
+    || ! select_lines -Ev "${SKIP}" "${WANTED}" > "${SELECTED}" \
+    || ! sort -o "${SELECTED}" "${SELECTED}"; then
+    printf 'could not build the file list under %s\n' "${root}" >&2
+    broke=$((broke + 1))
+    continue
+  fi
+
   while IFS= read -r file; do
     scanned=$((scanned + 1))
     if ! scrub "${file}"; then
@@ -128,9 +158,7 @@ for root in "$@"; do
     report "${file}" "${BANNED}" 'banned character: em-dash, an invisible character, a curly quote, or an ellipsis character'
     report "${file}" "${EN_DASH_CONNECTOR}" 'en-dash outside a number range; use a comma and a conjunction'
     report "${file}" "${STRAY_BOM}" 'stray byte-order mark inside the file'
-  done < <(grep -E "\.(${EXTENSIONS})$" "${LIST}" \
-    | grep -Ev "${SKIP}" \
-    | sort)
+  done < "${SELECTED}"
 done
 
 if [ "${broke}" -gt 0 ]; then
