@@ -13,10 +13,11 @@
 # output, so a clean run here says nothing at all about the watermark. Keeping
 # that distinction visible matters more than catching either one.
 #
-# Written in bash with grep -P rather than in a scripting language, so the same
+# Written in bash with grep -E rather than in a scripting language, so the same
 # file installs into every repository without adding an interpreter to any
 # toolchain. The Maven image carries no python3; every one of these carries
-# GNU grep.
+# GNU grep, and so does the bash that Git for Windows ships. grep -P stays out:
+# that build refuses -P under the C locale this check pins.
 #
 # Usage: check-text-characters.sh PATH [PATH ...]
 set -uo pipefail
@@ -28,20 +29,22 @@ set -uo pipefail
 # under a C one.
 export LC_ALL=C
 
-# Patterns match raw UTF-8 bytes rather than code points. A \x{2014} escape
-# needs PCRE in UTF mode, which depends on the locale, and the Maven and Rust
-# toolchain images run a C locale where grep rejects it outright. Byte
-# sequences behave identically in every locale.
+# Patterns hold raw UTF-8 bytes, which bash's $'...' quoting builds from
+# escapes, so this file stays ASCII and passes its own scan. ERE has no \x
+# escape of its own, and byte sequences behave identically in every locale.
 #
 # Em-dash, the zero-width family, the invisible spaces, the curly quotes, and
 # the ellipsis character.
-readonly BANNED='\xE2\x80\x94|\xE2\x80[\x8B-\x8D]|\xE2\x81\xA0|\xC2\xA0|\xE2\x80\xAF|\xE2\x80\x89|\xC2\xAD|\xCD\x8F|\xE2\x80[\x98\x99\x9C\x9D]|\xE2\x80\xA6'
+readonly BANNED=$'\xE2\x80\x94|\xE2\x80[\x8B-\x8D]|\xE2\x81\xA0|\xC2\xA0|\xE2\x80\xAF|\xE2\x80\x89|\xC2\xAD|\xCD\x8F|\xE2\x80[\x98\x99\x9C\x9D]|\xE2\x80\xA6'
 # An en-dash earns one exemption, a range between digits such as 2026-2027.
-readonly EN_DASH_CONNECTOR='(?<![0-9])\xE2\x80\x93|\xE2\x80\x93(?![0-9])'
+# ERE has no lookaround, so a line edge or a non-digit on either side stands
+# in for one.
+readonly EN_DASH=$'\xE2\x80\x93'
+readonly EN_DASH_CONNECTOR="(^|[^0-9])${EN_DASH}|${EN_DASH}([^0-9]|\$)"
 # A byte-order mark at the very start records the file's encoding, which .NET
 # and MSBuild tooling write on purpose. Anywhere else it arrived by accident,
 # so the leading one gets stripped before the search rather than reported.
-readonly STRAY_BOM='\xEF\xBB\xBF'
+readonly STRAY_BOM=$'\xEF\xBB\xBF'
 
 # MSBuild's .props and .targets carry comments as much as a .csproj does.
 readonly EXTENSIONS='md|mdx|txt|astro|ts|tsx|js|jsx|json|yml|yaml|py|rs|go|java|cs|sh|ps1|sql|toml|xml|csproj|props|targets|html|css'
@@ -110,7 +113,7 @@ report() {
   # -a treats the scrubbed copy as text, so a stray control byte cannot silence
   # a match. The file name comes from the caller because the bytes being read
   # live in the scrubbed copy, which is not the name a reader needs to see.
-  hits="$(grep -naP "${pattern}" "${SCRUBBED}")"
+  hits="$(grep -naE "${pattern}" "${SCRUBBED}")"
   status=$?
   # grep answers 0 for a match and 1 for none. Anything higher means grep
   # itself failed, and a check that treats its own failure as a clean result
