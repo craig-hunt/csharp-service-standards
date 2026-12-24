@@ -35,6 +35,12 @@ jobs:
       - name: build
         run: dotnet build --configuration $CONFIGURATION --no-restore
 
+      # Characters that mark machine drafting, in comments and documentation as
+      # much as in prose. Characters only: the text watermark lives in word
+      # choice and leaves no character behind, so a pass says nothing about it.
+      - name: text characters
+        run: bash scripts/check-text-characters.sh .
+
   test:
     name: unit, architecture, analyzer
     runs-on: ubuntu-latest

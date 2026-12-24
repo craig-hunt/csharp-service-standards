@@ -49,6 +49,28 @@ $integrationSuites = @(
     'tests/Integration.Tests/Integration.Tests.csproj'
 )
 
+# The text check is a bash script shared with every standards repository.
+# Windows carries no bash of its own, but Git for Windows ships one beside
+# git.exe, and a checkout implies git. Elsewhere, or failing that, the path.
+function Resolve-Bash {
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+        $git = Get-Command git -ErrorAction SilentlyContinue
+        if ($git) {
+            $gitBash = Join-Path (Split-Path -Parent (Split-Path -Parent $git.Source)) 'bin/bash.exe'
+            if (Test-Path $gitBash) {
+                return $gitBash
+            }
+        }
+    }
+    $bash = Get-Command bash -ErrorAction SilentlyContinue
+    if ($bash) {
+        return $bash.Source
+    }
+    Write-Host 'FAILED: text characters needs bash. Install Git for Windows, which ships it.' -ForegroundColor Red
+    Pop-Location
+    exit 1
+}
+
 function Invoke-Step {
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -70,6 +92,8 @@ try {
     # during compilation, and the literal analyzer runs as part of it.
     Invoke-Step 'restore' { dotnet restore }
     Invoke-Step 'build' { dotnet build --configuration $configuration --no-restore }
+    $bash = Resolve-Bash
+    Invoke-Step 'text characters' { & $bash scripts/check-text-characters.sh . }
 
     foreach ($suite in $fastSuites) {
         Invoke-Step "test $suite" {

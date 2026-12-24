@@ -11,7 +11,9 @@ diverges, it says so and gives the reason.
 
 ## Running it
 
-Windows, PowerShell:
+Windows, PowerShell, with Git for Windows installed. The text-character
+check is a bash script shared across the standards repositories, and
+`verify.ps1` runs it with the bash Git for Windows ships beside `git.exe`.
 
 ```powershell
 .\scripts\verify.ps1              # everything CI runs

@@ -10,6 +10,10 @@
 
   <ItemGroup Label="Runtime">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
+    <!-- Transitive through JwtBearer, pinned by transitive pinning above.
+         10.0.0 to 10.0.15 carry GHSA-jhxf-6qff-p2jg. The package versions on
+         its own line, so raising the 10.0.x family leaves it at 10.0.2. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.12" />
