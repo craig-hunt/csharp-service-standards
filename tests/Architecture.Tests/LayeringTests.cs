@@ -20,6 +20,7 @@ public sealed class LayeringTests
     private const string DomainNamespace = "ServiceStandards.Domain";
     private const string ApplicationNamespace = "ServiceStandards.Application";
     private const string WebNamespace = "ServiceStandards.Web";
+    private const string MutationNamespacePattern = "^Stryker[A-Za-z0-9]{15}$";
     private const string StoreSuffix = "Store";
     private const string Separator = ", ";
     private const string NoFailures = "none";
@@ -71,10 +72,16 @@ public sealed class LayeringTests
         Assert.True(result.IsSuccessful, Describe(result));
     }
 
+    // Stryker compiles its own types into the assembly it mutates, under a
+    // namespace of Stryker plus fifteen random letters and digits. Without the
+    // exclusion this test fails on every mutant, so the mutation gate reports
+    // 100% whatever the other tests assert.
     [Fact]
     public void DomainNamespacesStayInsideTheDomainAssembly()
     {
         var result = Types.InAssembly(DomainAssembly)
+            .That()
+            .DoNotResideInNamespaceMatching(MutationNamespacePattern)
             .Should()
             .ResideInNamespaceStartingWith(DomainNamespace)
             .GetResult();
