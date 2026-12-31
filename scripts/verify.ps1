@@ -14,14 +14,18 @@
     is xUnit v3's own documented path and it reports honestly.
 
 .PARAMETER SkipIntegration
-    Skips the suites that need Docker.
+    Skips the integration step. The mutation run executes the same suite, so a
+    run without Docker needs -SkipMutation as well.
 
 .PARAMETER SkipMutation
-    Skips the mutation run, which is the slowest step by a wide margin.
+    Skips the mutation run, which is the slowest step by a wide margin. CI
+    leaves it out of the pull request checks too, and runs it on main. It needs
+    Docker, because it runs the integration suite against the mutants.
 
 .EXAMPLE
     .\scripts\verify.ps1
     .\scripts\verify.ps1 -SkipMutation
+    .\scripts\verify.ps1 -SkipIntegration -SkipMutation  # without Docker
 #>
 [CmdletBinding()]
 param(

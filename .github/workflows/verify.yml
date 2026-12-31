@@ -1,8 +1,11 @@
-# Four jobs run on every pull request. They are separate rather than one long
-# script so a failure names itself: a red "mutation" job says the tests are thin,
-# a red "build" job says the code does not compile or does not meet the style
-# the build enforces. Each reports independently instead of hiding behind
-# whichever step failed first.
+# Three jobs run on every pull request. They are separate rather than one long
+# script so a failure names itself: a red "integration" job says the database
+# disagrees with the code, a red "build and style" job says the code does not
+# compile or does not meet the style the build enforces. Each reports
+# independently instead of hiding behind whichever step failed first.
+#
+# The mutation run takes several minutes against under a minute for each of
+# these, so it lives in mutation.yml and runs after the merge.
 
 name: verify
 
@@ -24,8 +27,8 @@ jobs:
     name: build and style
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
       - name: restore
@@ -45,8 +48,8 @@ jobs:
     name: unit, architecture, analyzer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
       - name: build
@@ -69,8 +72,8 @@ jobs:
     name: integration
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           global-json-file: global.json
       - name: build
@@ -80,27 +83,3 @@ jobs:
       # enforces them rather than as a fake pretends.
       - name: integration
         run: dotnet run --project tests/Integration.Tests/Integration.Tests.csproj --configuration $CONFIGURATION --no-build
-
-  mutation:
-    name: mutation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-      # The tool manifest pins the versions, so CI and a developer's machine run
-      # the same mutation engine rather than whatever latest happens to be.
-      - name: restore tools
-        run: dotnet tool restore
-      # Coverage says a line ran. Mutation says a test would notice if that line
-      # were wrong. The threshold in stryker-config.json fails this job below 70.
-      - name: mutate domain and application
-        run: dotnet stryker
-      - name: upload report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mutation-report
-          path: StrykerOutput/**/reports/**
-          if-no-files-found: ignore

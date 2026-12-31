@@ -16,9 +16,16 @@ check is a bash script shared across the standards repositories, and
 `verify.ps1` runs it with the bash Git for Windows ships beside `git.exe`.
 
 ```powershell
-.\scripts\verify.ps1              # everything CI runs
-.\scripts\verify.ps1 -SkipMutation  # faster: no mutation run
+.\scripts\verify.ps1                # everything CI runs
+.\scripts\verify.ps1 -SkipMutation  # what a pull request runs
 ```
+
+CI splits the same checks across two workflows. `verify.yml` runs build and
+style, every suite in `tests/`, and the text-character check on every pull
+request. `mutation.yml` runs the mutation gate on every push to `main`, and
+on demand against any branch. The mutation score comes from the
+`mutation-report` artifact on that second workflow.
+[ADR 0001](docs/adr/0001-mutation-after-merge.md) explains the split.
 
 The whole stack, including PostgreSQL and the migrator:
 
@@ -41,9 +48,10 @@ The command fails loudly rather than reporting a false pass, but it cannot run
 these suites. Launching each one directly is xUnit v3's own documented path, and
 it is what `verify.ps1` and CI do.
 
-The VSTest adapter stays referenced even so, because Stryker drives tests
-through VSTest and cannot see a platform application without it. Mutation
-testing depends on that reference.
+Stryker needs the same care. Under its default VSTest runner, mutants survive
+the xUnit v3 tests that should kill them, so `stryker-config.json` selects the
+Microsoft.Testing.Platform runner. The VSTest adapter stays referenced for test
+explorers that still discover through VSTest.
 
 ## The standards
 
@@ -124,8 +132,9 @@ under a deadline rather than merely opening a connection. Every `/api` route
 sits behind a bearer token compared in constant time.
 
 **15. Coverage is not the bar; mutation is.** Stryker mutates Domain and
-Application and the build fails below 70%. Coverage says a line ran. Mutation
+Application, and the run fails below 70%. Coverage says a line ran. Mutation
 says a test would have noticed if that line were wrong.
+*Enforced by* `mutation.yml` after each merge to `main`, not on the pull request.
 
 **16. The image is small and unprivileged.** Chiseled runtime bases carry no
 shell and no package manager, and the app runs as a non-root user. Tool versions
@@ -162,6 +171,7 @@ src/Infrastructure          EF Core, stores, the schema
 src/Web                     endpoints, auth, problem details, logging
 src/Migrator                the admin process that migrates and seeds
 tests/                      domain, application, web, integration, architecture, analyzer
+docs/adr/                   decisions and the options they rejected
 ```
 
 ## Divergences from the Go sibling

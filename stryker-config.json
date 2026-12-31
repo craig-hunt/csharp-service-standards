@@ -2,6 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-net/master/src/Stryker.Core/Stryker.Core/Schema/stryker-schema.json",
   "stryker-config": {
     "solution": "CsharpServiceStandards.slnx",
+    "test-runner": "mtp",
     "mutate": [
       "**/src/Domain/**/*.cs",
       "**/src/Application/**/*.cs"

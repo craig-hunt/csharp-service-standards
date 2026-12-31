@@ -52,9 +52,9 @@
     <PackageVersion Include="xunit.v3" Version="4.0.1" />
     <PackageVersion Include="xunit.v3.assert" Version="4.0.1" />
     <!-- The VSTest adapter sits alongside xUnit v3's own platform support
-         rather than replacing it. Stryker drives tests through VSTest and
-         cannot see a Microsoft.Testing.Platform application, so the mutation
-         gate depends on this being present. -->
+         rather than replacing it, for test explorers that still discover
+         through VSTest. The mutation gate runs on Microsoft.Testing.Platform
+         and does not use it. -->
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.0" />
   </ItemGroup>
 

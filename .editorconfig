@@ -68,8 +68,9 @@ dotnet_style_prefer_auto_properties = true:suggestion
 dotnet_style_null_propagation = true:suggestion
 dotnet_style_coalesce_expression = true:suggestion
 
-# Naming: interfaces carry I, types and members are PascalCase, private fields
-# carry a leading underscore.
+# Naming: interfaces carry I, types and members are PascalCase, private instance
+# fields carry a leading underscore. Private constants and static readonly fields
+# are PascalCase, because they name a fixed value rather than hold state.
 dotnet_naming_rule.interfaces_start_with_i.symbols = interface_symbols
 dotnet_naming_rule.interfaces_start_with_i.style = prefixed_with_i
 dotnet_naming_rule.interfaces_start_with_i.severity = error
@@ -82,6 +83,20 @@ dotnet_naming_rule.types_are_pascal_case.style = pascal_case_style
 dotnet_naming_rule.types_are_pascal_case.severity = error
 dotnet_naming_symbols.type_symbols.applicable_kinds = class,struct,enum,delegate
 dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+
+dotnet_naming_rule.private_constants_are_pascal_case.symbols = private_constant_symbols
+dotnet_naming_rule.private_constants_are_pascal_case.style = pascal_case_style
+dotnet_naming_rule.private_constants_are_pascal_case.severity = error
+dotnet_naming_symbols.private_constant_symbols.applicable_kinds = field
+dotnet_naming_symbols.private_constant_symbols.applicable_accessibilities = private
+dotnet_naming_symbols.private_constant_symbols.required_modifiers = const
+
+dotnet_naming_rule.private_static_readonly_are_pascal_case.symbols = private_static_readonly_symbols
+dotnet_naming_rule.private_static_readonly_are_pascal_case.style = pascal_case_style
+dotnet_naming_rule.private_static_readonly_are_pascal_case.severity = error
+dotnet_naming_symbols.private_static_readonly_symbols.applicable_kinds = field
+dotnet_naming_symbols.private_static_readonly_symbols.applicable_accessibilities = private
+dotnet_naming_symbols.private_static_readonly_symbols.required_modifiers = static,readonly
 
 dotnet_naming_rule.private_fields_have_underscore.symbols = private_field_symbols
 dotnet_naming_rule.private_fields_have_underscore.style = underscore_camel_case

@@ -1,0 +1,50 @@
+# The mutation gate runs on every push to main, which a merge produces, rather
+# than on the pull request. It takes several minutes, and the pull request
+# checks finish in about one.
+#
+# A red run here means the tests on main are thin. It reports after the merge
+# and blocks nothing, so a change to the rules or their tests deserves a run on
+# its branch first, through workflow_dispatch.
+#
+# No schedule: GitHub disables scheduled workflows in a public repository that
+# goes quiet. docs/adr/0001-mutation-after-merge.md records the alternatives.
+
+name: mutation
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  mutation:
+    name: mutation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+      # The tool manifest pins the versions, so CI and a developer's machine run
+      # the same mutation engine rather than whatever latest happens to be.
+      - name: restore tools
+        run: dotnet tool restore
+      # Coverage says a line ran. Mutation says a test would notice if that line
+      # were wrong. The threshold in stryker-config.json fails this job below 70.
+      - name: mutate domain and application
+        run: dotnet stryker
+      - name: upload report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation-report
+          path: StrykerOutput/**/reports/**
+          if-no-files-found: ignore
